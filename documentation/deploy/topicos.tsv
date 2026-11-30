@@ -27,6 +27,7 @@ com.jb.business.bots.engine.JbBusinessHandleGroupMessage~support	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~allowCommandToUser	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~answerContactUs	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~chatId	1	600
+com.jb.business.bots.engine.JbBusinessRunBotCommand~support~deleteRecruiter	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~exit	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~explainThisBot	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~explainThisCommand	1	600

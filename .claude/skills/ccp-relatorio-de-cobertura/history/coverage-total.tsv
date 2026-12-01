@@ -47,3 +47,6 @@ run	scope	tests	covered	missed	total	coverage
 2026-11-25 10:23	full	3428 (passed: 3408, failures: 12, errors: 8, skipped: 0)	240918	81373	322291	74,8 %
 2026-11-26 10:28	full	3438 (passed: 3429, failures: 0, errors: 9, skipped: 0)	247257	77370	324627	76,2 %
 2026-11-27 10:28	full	3459 (passed: 3459, failures: 0, errors: 0, skipped: 0)	253276	78867	332143	76,3 %
+2026-11-28 10:28	full	3504 (passed: 3482, failures: 2, errors: 1, skipped: 19)	256743	81907	338650	75,8 %
+2026-11-30 10:28	full	3505 (passed: 3505, failures: 0, errors: 0, skipped: 0)	258324	80312	338636	76,3 %
+2026-12-01 10:28	full	3523 (passed: 3522, failures: 1, errors: 0, skipped: 0)	259411	80602	340013	76,3 %

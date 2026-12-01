@@ -30,7 +30,7 @@
 # Imprime so contagens e ids de vaga; nao imprime e-mails nem textos.
 import datetime
 import hashlib
-import json
+import json, time
 import os
 import sys
 import urllib.error
@@ -59,11 +59,18 @@ def call(method, path, body=None):
     request.add_header("Content-Type", "application/json")
     if auth:
         request.add_header("Authorization", auth)
-    try:
-        with opener.open(request) as response:
-            return response.status, json.loads(response.read() or b"{}")
-    except urllib.error.HTTPError as error:
-        return error.code, json.loads(error.read() or b"{}")
+    # o tunel IAP as vezes deixa uma conexao pendurada para sempre: cada chamada tem prazo e e repetida (todas idempotentes)
+    for attempt in range(6):
+        try:
+            with opener.open(request, timeout=120) as response:
+                return response.status, json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read() or b"{}")
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as error:
+            if attempt == 5:
+                raise
+            print("chamada", method, path[:80], "falhou (", error, "); repetindo", flush=True)
+            time.sleep(10)
 
 
 def ccp_sha1(text):

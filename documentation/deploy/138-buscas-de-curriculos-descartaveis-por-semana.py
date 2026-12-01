@@ -1,10 +1,11 @@
-# Vagas do /salvarVaga e buscas de curriculos descartaveis por semana (2026-11-30): vis_job_posting, vis_resume_filter e
-# vis_resume_filter_description passam de @CcpEntityDisposable(daily) para weekly. O periodo do id deixa de ser o dia
+# Buscas de curriculos descartaveis por semana (2026-11-30): vis_resume_filter e vis_resume_filter_description passam de
+# @CcpEntityDisposable(daily) para weekly (os links dados aos recrutadores valem uma semana; vis_job_posting continua
+# daily). O periodo do id deixa de ser o dia
 # (ddMMyyyy) e passa a ser o ano da semana e o numero dela (YYYYww, semana de domingo a sabado, regra brasileira); o
 # registro dura 7 dias depois do ultimo save, nao mais 24 horas.
 #
 # A fonte de cada registro vivo e a sua copia em jn_disposable_record, que guarda a chave (id), o momento da gravacao
-# (trueTimestamp) e o registro (json). Para cada copia de uma das 3 entidades ainda no formato do dia:
+# (trueTimestamp) e o registro (json). Para cada copia de uma das 2 entidades ainda no formato do dia:
 #   1. o documento da semana: SHA-1 de "<YYYYww da gravacao>, <id da entidade>" (JnDisposableEntity.calculateId), com o
 #      _source do documento do dia quando ele ainda existe, senao o json da copia (so os campos do mapeamento);
 #   2. a copia: format YYYYww, timestamp = trueTimestamp + 7 dias, date idem;
@@ -13,17 +14,15 @@
 #   4. os documentos do dia que o grupo listava sao apagados.
 # Uma copia que, com 7 dias, ainda assim ja expirou nao volta: so sai a copia, o grupo e os documentos dela.
 # Registros cuja copia ja foi expurgada (gravados ha mais de 24 horas e ja expurgados) nao tem como voltar.
-# No fim, documento das 3 entidades que nao e de nenhuma copia viva so e contado, nunca apagado (o expurgo de hora em hora
+# No fim, documento das 2 entidades que nao e de nenhuma copia viva so e contado, nunca apagado (o expurgo de hora em hora
 # cuida do que estiver no grupo de alguma copia).
-# Os filhos de vis_virtual_job_posting_hour nao mudam: a publicacao de hora em hora le a vaga pela chave, nao pelo id
-# do documento.
 # Idempotente: copia ja no formato YYYYww e so conferida.
 #
 # Ordem: DEPOIS do deploy da vis, dos consumidores e do cron. Entre o deploy e o script, o codigo novo procura o id da
 # semana, nao acha, e responde pela copia (ainda valida por 24 horas): nada se perde. Depois, publicar nova revisao das
 # APIs e reiniciar o PM2, ou esperar 1 hora (cache das copias). Rodar de novo depois nao estraga nada.
 #
-# Uso: ES_DESTINO_AUTH=<valor do Authorization> python 138-vagas-e-buscas-descartaveis-por-semana.py [url do destino]
+# Uso: ES_DESTINO_AUTH=<valor do Authorization> python 138-buscas-de-curriculos-descartaveis-por-semana.py [url do destino]
 #      (sem url: o tunel de producao, http://127.0.0.1:9210; para o ES local, http://localhost:9200)
 import datetime
 import hashlib
@@ -38,8 +37,7 @@ target = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://127.0.0.1:921
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 # os campos da chave de cada entidade (@CcpEntityFieldPrimaryKey), em ordem alfabetica, como CcpEntity.calculateId
-PRIMARY_KEYS = {"vis_job_posting": ["postId"], "vis_resume_filter": ["id"],
-                "vis_resume_filter_description": ["email", "filterId"]}
+PRIMARY_KEYS = {"vis_resume_filter": ["id"], "vis_resume_filter_description": ["email", "filterId"]}
 ENTITIES = list(PRIMARY_KEYS)
 OLD_FORMAT = "ddMMyyyy"
 NEW_FORMAT = "YYYYww"

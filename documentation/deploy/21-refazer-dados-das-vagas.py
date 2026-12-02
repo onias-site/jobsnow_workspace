@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 EXCLUDED_SKILLS = {"LINUX EMBARCADO", "PICK BY LIGHT"}
 SKILL_INITIALS = "vis_virtual_skill_initials_grouper"
 REPLACED_INDICES = ["vis_telegram_position", "vis_statis_skill_line_chart", "vis_statis_skill_pie_chart", "vis_skill"]
-REPLACED_GROUPS = ["vis_statis_skill_line_chart", "vis_statis_skill", "vis_statis_skill_pie_chart",
+REPLACED_GROUPS = ["vis_statis_skill_line_chart", "vis_statis_skill", "vis_statis_skill_pie_chart", "vis_statis_skill_all_regions",
                    "vis_virtual_recruiter_domain_initials_grouper", SKILL_INITIALS]
 USER_DATA = ["js_login_password", "js_login_token", "jn_login_email", "vis_resume", "js_contact_us", "js_contact_us_solved"]
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))

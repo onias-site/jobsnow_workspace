@@ -61,7 +61,7 @@ if errorlevel 1 goto :failed
 echo.
 
 echo Apagando os grupos de estatistica...
-curl -s -S -f -X POST "%ES%/jn_grouper/%OPTIONS%" -H "Content-Type: application/json" -d "{\"query\":{\"terms\":{\"parentName\":[\"vis_statis_skill\",\"vis_statis_skill_line_chart\",\"vis_statis_skill_pie_chart\"]}}}"
+curl -s -S -f -X POST "%ES%/jn_grouper/%OPTIONS%" -H "Content-Type: application/json" -d "{\"query\":{\"terms\":{\"parentName\":[\"vis_statis_skill\",\"vis_statis_skill_line_chart\",\"vis_statis_skill_pie_chart\",\"vis_statis_skill_all_regions\"]}}}"
 if errorlevel 1 goto :failed
 echo.
 

@@ -1,6 +1,6 @@
 # Processos agendados do cron.jar no Cloud Run, fora da VM (nao disputam a memoria da VM com o Elasticsearch e os
 # consumidores). Desde 2026-11-17 a mesma imagem (processo-diario.Dockerfile) serve a dois Cloud Run Jobs, cada um com o
-# seu agendamento no Cloud Scheduler (4 jobs desde 2026-11-24) e o processo (a classe) e a entrada JSON nos args do job:
+# seu agendamento no Cloud Scheduler (4 jobs desde 2026-11-24, 6 desde 2026-12-02) e o processo (a classe) e a entrada JSON nos args do job:
 #   jobsnow-backup-diario                todo dia as 00:10  JnBusinessBackupTheDatabase (backup por snapshot)
 #   (desde 2026-11-24 o backup e seguido, no mesmo job, do e-mail diario dos curriculos das vagas de frequencia daily;
 #   o processo aceita varios topicos separados por virgula, cada um roda mesmo que o anterior falhe; desde 2026-11-27,
@@ -15,6 +15,11 @@
 #                                        as vagas do /salvarVaga do grupo da hora (vis_virtual_job_posting_hour) nos grupos de
 #                                        tecnologia do bot user; sem nova tentativa (repetiria as mensagens nos grupos); a hora 0
 #                                        tem as vagas gravadas as 23h do dia anterior (o job das 23:00 ja rodou)
+#   jobsnow-reativacao-dos-recrutadores  dias 9 e 24 de cada mes as 03:00 (desde 2026-12-02)
+#                                        VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed: volta a vis_recruiter
+#                                        todo recrutador de vis_inactive_recruiter que nao esta em vis_recruiter_unsubscribed
+#                                        nem em jn_email_suppressed, refazendo os seus grupos no jn_grouper; um a um, como a
+#                                        visualizacao de curriculo, por isso com 4 h de limite (Timeout)
 # Antes de 2026-11-17 havia um job so, jobsnow-processo-diario, com VisBusinessDailyScheduledProcess (o e-mail e depois o
 # backup) as 00:10; o backup virou jobsnow-backup-diario (Cloud Run nao renomeia: o script cria o novo e apaga o antigo
 # e o seu agendamento, com o historico de execucoes). O expurgo dos disposable e as supressoes do SendGrid rodam de hora em hora no jobsnow-reenvio-token-login (54).
@@ -51,7 +56,8 @@ $jobs = @(
 	@{ Name = 'jobsnow-curriculos-aos-recrutadores'; Schedule = '0 4-23 * * 1-5'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendResumesToRecruiters' },
 	@{ Name = 'jobsnow-publicacao-das-vagas'; Schedule = '0 10 * * *'; Process = 'com.vis.business.position.VisBusinessPublishPositionsInTheGroups' },
 	@{ Name = 'jobsnow-curriculos-semanais-das-vagas'; Schedule = '30 9 * * 1'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendWeeklyResumesOfThePositions' },
-	@{ Name = 'jobsnow-vagas-do-bot-por-hora'; Schedule = '0 * * * *'; Process = 'com.vis.business.job.posting.VisBusinessPublishJobPostingsOfTheHour'; Retries = 0 }
+	@{ Name = 'jobsnow-vagas-do-bot-por-hora'; Schedule = '0 * * * *'; Process = 'com.vis.business.job.posting.VisBusinessPublishJobPostingsOfTheHour'; Retries = 0 },
+	@{ Name = 'jobsnow-reativacao-dos-recrutadores'; Schedule = '0 3 9,24 * *'; Process = 'com.vis.business.recruiter.VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed'; Timeout = '14400s' }
 )
 
 function Run([string]$label, [string[]]$arguments) {
@@ -97,9 +103,10 @@ foreach ($definition in $jobs) {
 	# padrao) e uma nova tentativa se falhar (Retries muda, 0 no job que publica em grupos). Mesma rede e mesma conta das
 	# APIs, para chegar ao ES e ao Valkey da VPC.
 	$retries = if ($null -ne $definition.Retries) { $definition.Retries } else { 1 }
+	$timeout = if ($definition.Timeout) { $definition.Timeout } else { '3600s' }
 	Run "job $job" @('run', 'jobs', 'deploy', $job, "--image=$image", "--project=$Project", "--region=$Region", $jobArguments,
 		"--service-account=$runtimeAccount", '--memory=1Gi', '--cpu=1', '--tasks=1', '--parallelism=1', "--max-retries=$retries",
-		'--task-timeout=3600s', "--network=$Network", "--subnet=$Subnet", '--vpc-egress=private-ranges-only',
+		"--task-timeout=$timeout", "--network=$Network", "--subnet=$Subnet", '--vpc-egress=private-ranges-only',
 		"--set-secrets=application_properties=${PropertiesSecret}:latest", '--quiet')
 
 	Run "permissao de disparar o job $job" @('run', 'jobs', 'add-iam-policy-binding', $job, "--project=$Project", "--region=$Region",

@@ -9,7 +9,8 @@
 #   jobsnow-curriculos-aos-recrutadores  de hora em hora, das 04:00 as 23:00, de segunda a sexta (desde 2026-11-27; antes todo
 #                                        dia as 10:00)  VisBusinessSendResumesToRecruiters: cada execucao envia a 20a parte
 #                                        de recruitersPerDay (100 de 2000) e pula quem ja recebeu no dia (e ainda pula sabado e domingo sozinho)
-#   jobsnow-publicacao-das-vagas         todo dia as 10:00  VisBusinessPublishPositionsInTheGroups (vagas do dia nos grupos do bot user)
+#   jobsnow-publicacao-das-vagas         toda hora cheia (desde 2026-12-02; antes todo dia as 10:00)  VisBusinessPublishPositionsInTheGroups:
+#                                        as vagas do dia cuja publishingHour e a hora da execucao (10 por padrao) nos grupos do bot user
 #   jobsnow-curriculos-semanais-das-vagas segunda as 09:30  VisBusinessSendWeeklyResumesOfThePositions (vagas de frequencia weekly)
 #   jobsnow-vagas-do-bot-por-hora        toda hora cheia, 00:00 as 23:00 (desde 2026-11-27)  VisBusinessPublishJobPostingsOfTheHour:
 #                                        as vagas do /salvarVaga do grupo da hora (vis_virtual_job_posting_hour) nos grupos de
@@ -54,7 +55,7 @@ $receiver = '{"mensageriaReceiver":"com.jn.mensageria.JnMensageriaReceiver","ope
 $jobs = @(
 	@{ Name = 'jobsnow-backup-diario'; Schedule = '10 0 * * *'; Process = 'com.jn.business.database.JnBusinessBackupTheDatabase,com.jn.business.database.JnBusinessKeepOnlyTheLatestBackup,com.vis.business.recruiter.resumes.VisBusinessSendDailyResumesOfThePositions' },
 	@{ Name = 'jobsnow-curriculos-aos-recrutadores'; Schedule = '0 4-23 * * 1-5'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendResumesToRecruiters' },
-	@{ Name = 'jobsnow-publicacao-das-vagas'; Schedule = '0 10 * * *'; Process = 'com.vis.business.position.VisBusinessPublishPositionsInTheGroups' },
+	@{ Name = 'jobsnow-publicacao-das-vagas'; Schedule = '0 * * * *'; Process = 'com.vis.business.position.VisBusinessPublishPositionsInTheGroups' },
 	@{ Name = 'jobsnow-curriculos-semanais-das-vagas'; Schedule = '30 9 * * 1'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendWeeklyResumesOfThePositions' },
 	@{ Name = 'jobsnow-vagas-do-bot-por-hora'; Schedule = '0 * * * *'; Process = 'com.vis.business.job.posting.VisBusinessPublishJobPostingsOfTheHour'; Retries = 0 },
 	@{ Name = 'jobsnow-reativacao-dos-recrutadores'; Schedule = '0 3 9,24 * *'; Process = 'com.vis.business.recruiter.VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed'; Timeout = '14400s' }

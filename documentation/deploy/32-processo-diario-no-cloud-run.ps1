@@ -12,10 +12,9 @@
 #   jobsnow-publicacao-das-vagas         toda hora cheia (desde 2026-12-02; antes todo dia as 10:00)  VisBusinessPublishPositionsInTheGroups:
 #                                        as vagas do dia cuja publishingHour e a hora da execucao (10 por padrao) nos grupos do bot user
 #   jobsnow-curriculos-semanais-das-vagas segunda as 09:30  VisBusinessSendWeeklyResumesOfThePositions (vagas de frequencia weekly)
-#   jobsnow-vagas-do-bot-por-hora        toda hora cheia, 00:00 as 23:00 (desde 2026-11-27)  VisBusinessPublishJobPostingsOfTheHour:
-#                                        as vagas do /salvarVaga do grupo da hora (vis_virtual_job_posting_hour) nos grupos de
-#                                        tecnologia do bot user; sem nova tentativa (repetiria as mensagens nos grupos); a hora 0
-#                                        tem as vagas gravadas as 23h do dia anterior (o job das 23:00 ja rodou)
+#   (jobsnow-vagas-do-bot-por-hora, de 2026-11-26 a 2026-12-03, aposentado: as vagas do /salvarVaga saem de minuto em
+#                                        minuto, pela fila VisBusinessPublishJobPostingsOfTheMinute que o Cloud Scheduler
+#                                        alimenta, nos consumidores da VM; script 153)
 #   jobsnow-reativacao-dos-recrutadores  dias 9 e 24 de cada mes as 03:00 (desde 2026-12-02)
 #                                        VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed: volta a vis_recruiter
 #                                        todo recrutador de vis_inactive_recruiter que nao esta em vis_recruiter_unsubscribed
@@ -61,7 +60,6 @@ $jobs = @(
 	@{ Name = 'jobsnow-curriculos-aos-recrutadores'; Schedule = '0 4-23 * * 1-5'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendResumesToRecruiters' },
 	@{ Name = 'jobsnow-publicacao-das-vagas'; Schedule = '0 * * * *'; Process = 'com.vis.business.position.VisBusinessPublishPositionsInTheGroups' },
 	@{ Name = 'jobsnow-curriculos-semanais-das-vagas'; Schedule = '30 9 * * 1'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendWeeklyResumesOfThePositions' },
-	@{ Name = 'jobsnow-vagas-do-bot-por-hora'; Schedule = '0 * * * *'; Process = 'com.vis.business.job.posting.VisBusinessPublishJobPostingsOfTheHour'; Retries = 0 },
 	@{ Name = 'jobsnow-reativacao-dos-recrutadores'; Schedule = '0 3 9,24 * *'; Process = 'com.vis.business.recruiter.VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed'; Timeout = '14400s' },
 	@{ Name = 'jobsnow-relatorio-das-vagas'; Schedule = '0 20 * * *'; Process = 'com.vis.business.job.posting.VisBusinessReportTheJobPostingTotals' }
 )
@@ -129,7 +127,7 @@ foreach ($definition in $jobs) {
 }
 
 # jobs aposentados: apagados (agendamento e job) depois que os novos ja estao no ar
-foreach ($retired in @('jobsnow-processo-diario')) {
+foreach ($retired in @('jobsnow-processo-diario', 'jobsnow-vagas-do-bot-por-hora')) {
 	if (Exists @('scheduler', 'jobs', 'describe', $retired, "--project=$Project", "--location=$Region")) {
 		Run "agendamento aposentado $retired" @('scheduler', 'jobs', 'delete', $retired, "--project=$Project", "--location=$Region", '--quiet')
 	}

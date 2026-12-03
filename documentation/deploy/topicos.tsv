@@ -63,3 +63,4 @@ com.vis.entities.VisEntityTelegramPosition	2	120
 com.vis.entities.VisEntityViewedResume	2	120
 com.vis.entities.VisEntityResumeDailyAction	2	120
 com.jn.entities.JnEntityTicketDailyLimit	2	120
+com.vis.business.job.posting.VisBusinessPublishJobPostingsOfTheMinute	1	600

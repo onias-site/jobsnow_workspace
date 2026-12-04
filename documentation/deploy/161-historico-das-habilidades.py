@@ -3,6 +3,9 @@
 # no jn_grouper um unico grupo de VisEntityStatisSkillHistory (parentName vis_statis_skill_history, childName
 # vis_statis_skill_line_chart, parentJson {"source": "telegram"}) cujos children sao as habilidades, a mais elencada
 # primeiro (empate pelo nome), cada uma um texto JSON {"skill": s, "total": n} (numeros como o Gson os escreve, 11.0).
+# Desde 2026-12-04 (grafico "Skills mais pedidas nas vagas" da tela Curiosidades) grava tambem um segundo grupo do mesmo
+# pai, childName vis_telegram_position, cujo unico child e o texto JSON dos contadores {"JAVA": 44306.0, ...}, o formato
+# que JnBusinessGetGrouperCharts le por id.
 # E o que VisBusinessRecalculateSkillStatistics (VisStatisSkillHistoryGroup) grava a cada carga do Telegram depois deste
 # commit; os dados ja carregados so entram por esta carga. Uma vaga tem cada habilidade uma vez so, entao o total conta
 # cada vaga uma vez por habilidade.
@@ -22,6 +25,7 @@ import urllib.request
 
 PARENT_NAME = "vis_statis_skill_history"
 CHILD_NAME = "vis_statis_skill_line_chart"
+COUNTERS_CHILD_NAME = "vis_telegram_position"
 GROUPER_INDEX = "jn_grouper"
 SOURCE = "telegram"
 
@@ -94,21 +98,29 @@ group = {
     "child": children,
     "childCount": len(children),
 }
-status, answer = call("PUT", "/" + GROUPER_INDEX + "/_doc/" + urllib.parse.quote(group_id, safe="") + "?refresh=true", group)
-failures = 0
-if status not in (200, 201):
-    failures += 1
-    print("falha ao gravar o grupo", status, answer.get("error", {}).get("type"))
+# o texto do asUgglyJson do Java (Gson): chaves em ordem alfabetica, numeros como 44306.0
+counters_text = json.dumps({skill: float(total) for skill, total in total_by_skill.items()}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+counters_children = [counters_text]
+counters_group_id = ccp_id({"parentId": parent_id, "parentName": PARENT_NAME, "childName": COUNTERS_CHILD_NAME})
+counters_group = dict(group, childName=COUNTERS_CHILD_NAME, child=counters_children, childCount=1)
 
-status, written = call("GET", "/" + GROUPER_INDEX + "/_doc/" + urllib.parse.quote(group_id, safe=""))
-checked = status == 200 and written.get("_source", {}).get("child") == children
-if not checked:
-    failures += 1
+failures = 0
+checked = True
+for some_group_id, some_group in ((group_id, group), (counters_group_id, counters_group)):
+    path = "/" + GROUPER_INDEX + "/_doc/" + urllib.parse.quote(some_group_id, safe="")
+    status, answer = call("PUT", path + "?refresh=true", some_group)
+    if status not in (200, 201):
+        failures += 1
+        print("falha ao gravar o grupo", some_group["childName"], status, answer.get("error", {}).get("type"))
+    status, written = call("GET", path)
+    if not (status == 200 and written.get("_source", {}).get("child") == some_group["child"]):
+        checked = False
+        failures += 1
 
 print("destino:", target_url)
 print("pontos lidos de %s: %d" % (CHILD_NAME, points))
 print("habilidades no grupo (children): %d" % len(children))
-print("grupo %s conferido: %s" % (group_id, "sim" if checked else "NAO"))
+print("grupos %s e %s conferidos: %s" % (group_id, counters_group_id, "sim" if checked else "NAO"))
 print("habilidades mais elencadas:")
 for position, (skill, total) in enumerate(ranking[:20], start=1):
     print("  %2d %-30s %7d vagas" % (position, skill, total))

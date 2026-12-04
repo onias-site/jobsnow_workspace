@@ -5,7 +5,9 @@
 #   (NONPROFESSIONALDOMAINS de jn_system_parameter) contam todos no grupo {"domain": "freelancer"}.
 # Este script recalcula do zero os grupos a partir dos recrutadores ja gravados: apaga os grupos desse parentName e
 # grava um por dominio. Roda DEPOIS do deploy da vis, dos consumidores e do cron (antes dele, um recrutador gravado pelo
-# codigo antigo nao seria contado). Idempotente.
+# codigo antigo nao seria contado). Idempotente. Grava tambem o resumo do grafico "Empresas com mais recrutadores" da tela
+# Curiosidades (vis_virtual_recruiter_domain_ranking, 7 dominios + others), que o job jobsnow-reenvio-token-login refaz de
+# hora em hora (VisBusinessRankTheRecruiterDomains); o job novo so entra no ar com o deploy do cron.
 # Uso: powershell -File com-tunel-de-producao.ps1 -Script 160-recrutadores-por-dominio.py
 #      ou: ES_DESTINO_AUTH=<valor> python 160-recrutadores-por-dominio.py [destino]
 #      (sem destino: o tunel de producao, http://127.0.0.1:9210; para o ES local, http://localhost:9200)
@@ -106,6 +108,23 @@ for start in range(0, len(lines), BATCH):
         raise SystemExit(f"falha no bulk {status}")
     failures += sum(1 for item in answer.get("items", []) if item["index"].get("status", 500) >= 300)
 print("grupos gravados:", len(counts) - failures, "falhas:", failures)
+
+# o resumo lido pela tela Curiosidades (o primeiro grafico, "Empresas com mais recrutadores"): os 7 dominios com mais
+# recrutadores e a soma dos demais em "others", como VisBusinessRankTheRecruiterDomains faz de hora em hora
+ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+ranking = dict(ranked[:7])
+others = sum(recruiters for _, recruiters in ranked[7:])
+if others:
+    ranking["others"] = others
+ranking_parent = {"counter": "domain"}
+ranking_key = {"parentId": ccp_id(ranking_parent), "parentName": "vis_virtual_recruiter_domain_ranking", "childName": CHILD_NAME}
+ranking_group = dict(ranking_key, parentJson=ranking_parent,
+                     child=[json.dumps(ranking, separators=(",", ":"))], childCount=1)
+status, answer = call("PUT", "/jn_grouper/_doc/" + urllib.parse.quote(ccp_id(ranking_key), safe="") + "?refresh=true", ranking_group)
+if status not in (200, 201):
+    failures += 1
+    print("falha ao gravar o resumo", status)
+print("resumo da tela Curiosidades:", ranking)
 
 print("RELATORIO maiores dominios")
 for domain, recruiters in sorted(counts.items(), key=lambda pair: -pair[1])[:15]:

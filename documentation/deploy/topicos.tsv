@@ -42,6 +42,8 @@ com.jb.business.bots.engine.JbBusinessRunBotCommand~support~showAllCommands	1	60
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~solveLoginTokenTicket	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~solveStackTrace	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~saveRecruiter	1	600
+com.jb.business.bots.engine.JbBusinessRunBotCommand~support~changeSkillHierarchy	1	600
+com.jb.business.bots.engine.JbBusinessRunBotCommand~support~saveSkill	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~saveJobPosting	1	600	com.ccp.implementations.mensageria.sender.gcp.pubsub.CcpGcpPubSubMensageriaSender
 com.jb.business.bots.engine.JbBusinessRunBotCommand~support~verifyLinkedinAddress	1	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~user~chatId	4	600

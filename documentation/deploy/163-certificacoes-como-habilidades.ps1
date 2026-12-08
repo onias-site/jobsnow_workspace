@@ -8,15 +8,16 @@
 # ancestrais gravados dele (o parent do vis_skill e achatado). Idempotente (regra merge do vis_skill).
 # Sem -Gravar so mostra o plano. -Local roda contra o ES local (9200) em vez da producao pelo tunel.
 # Depois: o cache (Memorystore) das APIs guarda as skills lidas por ate 1 hora.
-# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File 163-certificacoes-como-habilidades.ps1 [-Local] [-Gravar]
-param([switch]$Gravar, [switch]$Local)
+# -Sementes troca o arquivo das linhas (desde 2026-12-08, usado pelo 164 para o COUPA).
+# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File 163-certificacoes-como-habilidades.ps1 [-Local] [-Gravar] [-Sementes <arquivo.tsv>]
+param([switch]$Gravar, [switch]$Local, [string]$Sementes = '')
 $ErrorActionPreference = 'Stop'
 $deploy = $PSScriptRoot
 $workspace = (Resolve-Path (Join-Path $deploy '..\..')).Path
 $tests = Join-Path $workspace 'ccp_rest-api-tests_jobsnow'
 $java = 'C:\Program Files\Java\jdk-17\bin\java.exe'
 $executor = Join-Path $workspace 'documentation\roteiros-de-teste\automacao\SaveCertificationSkills.java'
-$seeds = Join-Path $deploy '163-sementes-certificacoes.tsv'
+$seeds = if ($Sementes) { (Resolve-Path $Sementes).Path } else { Join-Path $deploy '163-sementes-certificacoes.tsv' }
 $localProperties = $env:application_properties
 $state = @{ exitCode = 9 }
 Push-Location $tests

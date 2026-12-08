@@ -1,7 +1,6 @@
 ---
 name: ccp-cadastrar-habilidade
-description: Cadastra um termo como habilidade (vis_skill) em produção e no local, pelos motores de /salvarHabilidade e /alterarHierarquiaDeHabilidades do bot de suporte - confere se já existe, explica o termo, escolhe sinônimos e o pai pelos precedentes de produção, cria o script de deploy numerado, simula, grava, reconfere e faz o commit. Uso - /ccp-cadastrar-habilidade <termo>
-disable-model-invocation: true
+description: Cadastra um termo como habilidade (vis_skill) em produção e no local, pelos motores de /salvarHabilidade e /alterarHierarquiaDeHabilidades do bot de suporte - confere se já existe, explica o termo, escolhe sinônimos e o pai pelos precedentes de produção, cria o script de deploy numerado, simula, grava, reconfere e faz o commit. Uso - /ccp-cadastrar-habilidade <termo>. Use também sem o comando, quando o usuário pedir para cadastrar, criar, adicionar, incluir ou salvar um termo como habilidade ou skill (ex. "cadastre a habilidade Mendix", "cria a skill Sophis", "adiciona Coupa nas habilidades", "pode cadastrar", "sim, cadastre" depois de uma oferta). Não use só porque o usuário perguntou o que é um termo ou se ele existe como skill - nesse caso responda e ofereça o cadastro.
 ---
 
 # Cadastrar um termo como habilidade
@@ -9,8 +8,15 @@ disable-model-invocation: true
 Repete o processo feito com o COUPA em 2026-12-08 (script 164). Parâmetro único: o **termo**, tudo o que vier depois
 do comando (pode ter espaços, ex. `SAP ARIBA`). Sem termo, mostre o uso em uma linha e não rode nada.
 
-Pedir a skill já é a autorização para gravar em produção: não pergunte de novo. Só pare antes de gravar nos casos
-de parada descritos abaixo.
+Pedir a skill, ou pedir o cadastro com outras palavras (ela é contextual desde 2026-12-08), já é a autorização para
+gravar em produção: não pergunte de novo. Só pare antes de gravar nos casos de parada descritos abaixo. Nunca cadastre
+por iniciativa própria: uma pergunta ("o que é X?", "temos X como skill?") pede resposta e oferta, não cadastro.
+
+Vários termos no mesmo pedido: um script por termo, cada um com o seu número, na ordem do pedido.
+
+Pedido de sinônimo para uma habilidade que já existe (ex. "acrescente SFSF como sinônimo"): mesmo processo, com o
+script `<N>-sinonimo-<slug>.ps1`, o `.tsv` com a habilidade existente, só o sinônimo novo e a coluna de pais vazia
+(modelo: script 166). O passo 1 então confirma que a habilidade existe e que o sinônimo ainda não é conhecido.
 
 Scripts PowerShell: timeout de 600000 ms. Arquivos com acento: crie com a ferramenta Write, nunca pelo Bash.
 

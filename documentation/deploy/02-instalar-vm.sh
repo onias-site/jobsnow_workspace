@@ -56,6 +56,13 @@ Restart=on-failure
 RestartSec=10
 UNIT
 
+# the automatic upgrades of the apt only list the services to restart, never restart them (2026-12-09): the upgrade of
+# libc6 at 06:22 had the needrestart restart the elasticsearch.service and production went without the ES for 78 s
+mkdir -p /etc/needrestart/conf.d
+cat > /etc/needrestart/conf.d/50-jobsnow-no-auto-restart.conf <<'CONF'
+$nrconf{restart} = 'l';
+CONF
+
 # the password is the bootstrap one: it only takes effect before the security index exists
 /usr/share/elasticsearch/bin/elasticsearch-keystore add -f -x bootstrap.password < "$PASSWORD_FILE"
 for leftover in xpack.security.http.ssl.keystore.secure_password xpack.security.transport.ssl.keystore.secure_password xpack.security.transport.ssl.truststore.secure_password; do

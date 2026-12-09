@@ -63,6 +63,44 @@ cat > /etc/needrestart/conf.d/50-jobsnow-no-auto-restart.conf <<'CONF'
 $nrconf{restart} = 'l';
 CONF
 
+# the restarts the upgrades left pending run every day at 02:30 (Sao Paulo), away from the jobs of the full hour and
+# before the reactivation of the recruiters (03:00): the VM reboots when the Ubuntu asks for it (new kernel), otherwise
+# the needrestart restarts only the pending services; nothing pending, nothing happens (2026-12-09)
+cat > /usr/local/sbin/jobsnow-pending-restarts.sh <<'SCRIPT'
+#!/usr/bin/env bash
+set -u
+if [ -f /var/run/reboot-required ]; then
+	packages=$(tr '\n' ' ' < /var/run/reboot-required.pkgs 2>/dev/null || true)
+	logger -t jobsnow-pending-restarts "rebooting the VM, required by: ${packages}"
+	systemctl reboot
+	exit 0
+fi
+logger -t jobsnow-pending-restarts "restarting the services left pending by the upgrades"
+needrestart -r a -q
+SCRIPT
+chmod 755 /usr/local/sbin/jobsnow-pending-restarts.sh
+cat > /etc/systemd/system/jobsnow-pending-restarts.service <<'UNIT'
+[Unit]
+Description=JobsNow - restarts left pending by the automatic upgrades
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/jobsnow-pending-restarts.sh
+UNIT
+cat > /etc/systemd/system/jobsnow-pending-restarts.timer <<'UNIT'
+[Unit]
+Description=JobsNow - restarts left pending by the automatic upgrades, every day at 02:30
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 America/Sao_Paulo
+Persistent=false
+
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now jobsnow-pending-restarts.timer
+
 # the password is the bootstrap one: it only takes effect before the security index exists
 /usr/share/elasticsearch/bin/elasticsearch-keystore add -f -x bootstrap.password < "$PASSWORD_FILE"
 for leftover in xpack.security.http.ssl.keystore.secure_password xpack.security.transport.ssl.keystore.secure_password xpack.security.transport.ssl.truststore.secure_password; do

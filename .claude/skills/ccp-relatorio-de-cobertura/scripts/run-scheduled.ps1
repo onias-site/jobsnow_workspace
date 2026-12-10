@@ -1,5 +1,5 @@
 ﻿# Entrada da execução agendada (tarefa "\jobsnow\Relatorio de cobertura" do Agendador de Tarefas do Windows, todo dia
-# às 10:00, pedida pelo usuário em 2026-10-10; era 12:00 até 2026-11-03). Só roda a suíte quando o código mudou desde a última rodada completa
+# à 01:00 desde 2026-12-10, pedida pelo usuário em 2026-10-10; era 12:00 até 2026-11-03 e 10:00 até 2026-12-09). Só roda a suíte quando o código mudou desde a última rodada completa
 # (impressão digital de commit + alterações locais de cada módulo Maven, ver code-fingerprint.ps1). Quando roda, deixa
 # no ar tudo o que a suíte precisa:
 #   1. Elasticsearch local (localhost:9200): sobe o $ElasticHome\bin\elasticsearch.bat se estiver parado;
@@ -34,6 +34,27 @@ if (-not $Force -and $previous -and $previous.Trim() -eq $current.Trim()) {
 }
 $changed = if ($previous) { (Compare-CodeFingerprint $previous $current) -join ', ' } else { 'sem rodada anterior registrada' }
 Write-Log "Código mudou ($changed). Preparando a rodada."
+
+# 1b. a restauração diária do backup de produção (tarefa "\jobsnow\Backup de producao no local", 05:30) recria o ES
+# local: rodar a suíte ao mesmo tempo estraga a rodada. Às 01:00 (desde 2026-12-10) a suíte termina bem antes dela; mas
+# as duas tarefas rodam assim que possível quando o computador estava desligado no horário, e começariam juntas ao
+# ligá-lo. Então, a partir de 1 h antes das 05:30, a suíte espera a restauração do dia acabar (no máximo 3 h).
+$restoreTask = Get-ScheduledTask -TaskPath '\jobsnow\' -TaskName 'Backup de producao no local' -ErrorAction SilentlyContinue
+$restoreOfToday = (Get-Date).Date.AddHours(5).AddMinutes(30)
+if ($restoreTask -and (Get-Date) -ge $restoreOfToday.AddHours(-1)) {
+	$deadline = (Get-Date).AddHours(3)
+	while ((Get-Date) -lt $deadline) {
+		$restoreTask = Get-ScheduledTask -TaskPath '\jobsnow\' -TaskName 'Backup de producao no local'
+		$restoreInfo = $restoreTask | Get-ScheduledTaskInfo
+		$restoredToday = $restoreInfo.LastRunTime -ge $restoreOfToday.AddHours(-1)
+		$restoring = $restoreTask.State -eq 'Running'
+		if ($restoredToday -and -not $restoring) { break }
+		Write-Log 'Esperando a restauração do backup de produção do dia terminar (ela recria o ES local).'
+		Start-Sleep -Seconds 60
+	}
+	if ((Get-Date) -ge $deadline) { Write-Log 'A restauração não terminou em 3 h: rodada cancelada; tenta de novo amanhã.'; exit 1 }
+	Write-Log 'Restauração do dia concluída: seguindo com a rodada.'
+}
 
 # 2. Elasticsearch
 function Test-Elastic {

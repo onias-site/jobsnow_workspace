@@ -8,6 +8,8 @@
 # Os registros de vis_job_posting duram a semana, mas os grupos vis_virtual_resume_job_posting_week (desde 2026-12-01,
 # quando resumeIds nasceu) guardam, por curriculo e semana, o id de cada vaga que o achou: este script recalcula o grupo
 # do zero a partir deles (vagas distintas por chave).
+# Desde 2026-12-10 o curriculo inativo nao conta: as chaves dele ficam em child[1], a parte inativa do grupo, que
+# nada le nem conta; o apagado sai do grupo.
 # Roda DEPOIS do script 181 e do deploy dos consumidores. Uma vaga contada entre a leitura e a escrita deste script se
 # perde: rodar de novo corrige (idempotente, sobrescreve o grupo).
 # Uso: powershell -File com-tunel-de-producao.ps1 -Script 183-vagas-que-acharam-cada-curriculo.py
@@ -82,50 +84,76 @@ if status == 404:
     print(ALLOW_INDEX, "nao existe: rode antes o script 181")
     sys.exit(1)
 
-# 1. o LinkedIn de cada curriculo ativo, pelo SHA-1 do e-mail
-linkedin_by_email = {}
-for hit in scroll("vis_resume", {"size": 2000, "_source": ["email", "linkedinAddress"]}):
-    source = hit["_source"]
-    if source.get("email") and source.get("linkedinAddress"):
-        linkedin_by_email[source["email"]] = source["linkedinAddress"]
-print("vis_resume curriculos:", len(linkedin_by_email))
-
-# 2. os enderecos liberados, legiveis
+# os enderecos liberados, legiveis
 allowed = {hit["_source"]["linkedinAddress"] for hit in scroll(ALLOW_INDEX, {"size": 2000, "_source": ["linkedinAddress"]})}
 print(ALLOW_INDEX, "enderecos:", len(allowed))
 
-# 3. as vagas distintas de cada chave, pelos grupos de curriculo e semana
+# a situacao de cada curriculo, pelo SHA-1 do e-mail: ativo (vis_resume) ou inativo (vis_inactive_resume); o curriculo
+# apagado nao conta (desde 2026-12-10)
+resume_by_email = {}
+for resume_index, side in (("vis_resume", "ativo"), ("vis_inactive_resume", "inativo")):
+    for hit in scroll(resume_index, {"size": 2000, "_source": ["email", "linkedinAddress"]}):
+        source = hit["_source"]
+        if source.get("email"):
+            resume_by_email[source["email"]] = (side, source.get("linkedinAddress") or "")
+print("curriculos ativos:", len([1 for side, _ in resume_by_email.values() if side == "ativo"]),
+      "| inativos:", len([1 for side, _ in resume_by_email.values() if side == "inativo"]))
+
+
+def resume_key(hashed_email, address):
+    # a chave do curriculo: o endereco legivel quando liberado, senao o id no vis_resume
+    return address if address and address in allowed else ccp_id({"email": hashed_email})
+
+
+# as vagas distintas de cada chave, pelos grupos de curriculo e semana, na parte da situacao do curriculo
 job_postings_by_key = {}
 groups = 0
 for hit in scroll(GROUPER, {"size": 1000, "_source": ["parentJson", "child"], "query": {"bool": {"filter": [
         {"term": {"parentName": WEEK_PARENT_NAME}}, {"term": {"childName": CHILD_NAME}}]}}}):
     groups += 1
     hashed_email = hit["_source"]["parentJson"]["resumeId"]
-    address = linkedin_by_email.get(hashed_email)
-    key = address if address in allowed else ccp_id({"email": hashed_email})
-    ids = job_postings_by_key.setdefault(key, set())
+    if hashed_email not in resume_by_email:
+        continue
+    side, address = resume_by_email[hashed_email]
+    ids = job_postings_by_key.setdefault((side, resume_key(hashed_email, address)), set())
     for child in hit["_source"].get("child") or []:
         ids.add(json.loads(child)["id"])
 print(WEEK_PARENT_NAME, "grupos:", groups)
 
-# 4. endereco liberado ainda sem vaga entra com 0 (o grupo decide a chave pela presenca dela)
-count_by_key = {key: len(ids) for key, ids in job_postings_by_key.items()}
+active = {key: len(ids) for (side, key), ids in job_postings_by_key.items() if side == "ativo"}
+inactive = {key: len(ids) for (side, key), ids in job_postings_by_key.items() if side == "inativo"}
+
+# o curriculo inativo que nunca contou fica na parte inativa com 0 (nada o conta enquanto estiver inativo); o
+# endereco liberado ainda sem contagem entra com 0 na parte ativa (o grupo decide a chave pela presenca dela)
+for hashed_email, (side, address) in resume_by_email.items():
+    key = resume_key(hashed_email, address)
+    if side == "inativo" and key not in active:
+        inactive.setdefault(key, 0)
 for address in allowed:
-    count_by_key.setdefault(address, 0)
+    if address not in inactive:
+        active.setdefault(address, 0)
 
 parent_id = ccp_id(PARENT_JSON)
 group_id = ccp_id({"parentId": parent_id, "parentName": PARENT_NAME, "childName": CHILD_NAME})
-counters = "{" + ",".join('"%s":%d' % (key, count) for key, count in count_by_key.items()) + "}"
+
+
+def counters_text(count_by_key):
+    return "{" + ",".join('"%s":%d' % (key, count) for key, count in count_by_key.items()) + "}"
+
+
+# child[0]: os contadores ativos, os unicos lidos; child[1]: os dos curriculos inativos, quando houver
 group = {
     "parentId": parent_id,
     "parentName": PARENT_NAME,
     "childName": CHILD_NAME,
     "parentJson": PARENT_JSON,
-    "child": [counters],
-    "childCount": len(count_by_key),
+    "child": [counters_text(active)] + ([counters_text(inactive)] if inactive else []),
+    "childCount": len(active),
 }
-print("chaves:", len(count_by_key), "| enderecos liberados entre elas:", len([k for k in count_by_key if k in allowed]),
-      "| vagas por curriculo somadas:", sum(count_by_key.values()))
+count_by_key = active
+print("chaves ativas:", len(active), "| inativas:", len(inactive),
+      "| enderecos liberados entre as ativas:", len([k for k in active if k in allowed]),
+      "| contagens ativas somadas:", sum(active.values()))
 
 if simulate:
     print("SIMULACAO: nada gravado")

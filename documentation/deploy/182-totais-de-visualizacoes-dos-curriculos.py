@@ -7,6 +7,8 @@
 #   A chave de um curriculo e o seu id no vis_resume; enquanto o LinkedIn dele estiver em vis_allow_linkedin_viewing,
 #   a chave e o endereco legivel, no lugar dos ids dos curriculos que o usam (com o maior dos totais deles, que contam
 #   as mesmas visualizacoes).
+# Desde 2026-12-10 o curriculo inativo nao conta: as chaves dele ficam em child[1], a parte inativa do grupo, que
+# nada le nem conta; o apagado sai do grupo.
 # Este script recalcula o grupo do zero a partir das visualizacoes ja gravadas, nas duas pontas (vis_viewed_resume e
 # vis_inactive_viewed_resume), e dos enderecos de vis_allow_linkedin_viewing (o indice do script 181).
 # Roda DEPOIS do script 181 e do deploy dos consumidores (antes dele, uma visualizacao gravada pelo codigo antigo nao
@@ -99,41 +101,78 @@ print("vis_resume_linkedin enderecos:", len(emails_by_linkedin_hash))
 allowed = {hit["_source"]["linkedinAddress"] for hit in scroll(ALLOW_INDEX, {"size": 2000, "_source": ["linkedinAddress"]})}
 print(ALLOW_INDEX, "enderecos:", len(allowed))
 
-# 3. cada visualizacao (um recrutador x um LinkedIn) conta 1 para o endereco liberado ou para cada curriculo dele
-count_by_key = {}
+# a situacao de cada curriculo, pelo SHA-1 do e-mail: ativo (vis_resume) ou inativo (vis_inactive_resume); o curriculo
+# apagado nao conta (desde 2026-12-10)
+resume_by_email = {}
+for resume_index, side in (("vis_resume", "ativo"), ("vis_inactive_resume", "inativo")):
+    for hit in scroll(resume_index, {"size": 2000, "_source": ["email", "linkedinAddress"]}):
+        source = hit["_source"]
+        if source.get("email"):
+            resume_by_email[source["email"]] = (side, source.get("linkedinAddress") or "")
+print("curriculos ativos:", len([1 for side, _ in resume_by_email.values() if side == "ativo"]),
+      "| inativos:", len([1 for side, _ in resume_by_email.values() if side == "inativo"]))
+
+
+def resume_key(hashed_email, address):
+    # a chave do curriculo: o endereco legivel quando liberado, senao o id no vis_resume
+    return address if address and address in allowed else ccp_id({"email": hashed_email})
+
+
+# cada visualizacao (um recrutador x um LinkedIn) conta 1 para cada curriculo do LinkedIn, na parte da situacao dele,
+# sob o endereco liberado ou o id do curriculo
+active = {}
+inactive = {}
 for index in VIEW_INDEXES:
     total = 0
     without_resume = 0
     for hit in scroll(index, {"size": 2000, "_source": ["linkedin"]}):
         total += 1
         linkedin_hash = hit["_source"].get("linkedin")
-        emails = emails_by_linkedin_hash.get(linkedin_hash, [])
-        if not emails:
+        targets = set()
+        for hashed_email in emails_by_linkedin_hash.get(linkedin_hash, []):
+            if hashed_email not in resume_by_email:
+                continue
+            side, address = resume_by_email[hashed_email]
+            targets.add((side, resume_key(hashed_email, address)))
+        if not targets:
             without_resume += 1
             continue
-        address = address_by_linkedin_hash[linkedin_hash]
-        keys = [address] if address in allowed else [ccp_id({"email": hashed_email}) for hashed_email in emails]
-        for key in keys:
-            count_by_key[key] = count_by_key.get(key, 0) + 1
+        for side, key in targets:
+            counters = active if side == "ativo" else inactive
+            counters[key] = counters.get(key, 0) + 1
     print(index, "visualizacoes:", total, f"(de LinkedIn sem curriculo: {without_resume})")
 
-# 4. endereco liberado ainda sem visualizacao entra com 0 (o grupo decide a chave pela presenca dela)
+# o curriculo inativo que nunca contou fica na parte inativa com 0 (nada o conta enquanto estiver inativo); o
+# endereco liberado ainda sem contagem entra com 0 na parte ativa (o grupo decide a chave pela presenca dela)
+for hashed_email, (side, address) in resume_by_email.items():
+    key = resume_key(hashed_email, address)
+    if side == "inativo" and key not in active:
+        inactive.setdefault(key, 0)
 for address in allowed:
-    count_by_key.setdefault(address, 0)
+    if address not in inactive:
+        active.setdefault(address, 0)
 
 parent_id = ccp_id(PARENT_JSON)
 group_id = ccp_id({"parentId": parent_id, "parentName": PARENT_NAME, "childName": CHILD_NAME})
-counters = "{" + ",".join('"%s":%d' % (key, count) for key, count in count_by_key.items()) + "}"
+
+
+def counters_text(count_by_key):
+    return "{" + ",".join('"%s":%d' % (key, count) for key, count in count_by_key.items()) + "}"
+
+
+# child[0]: os contadores ativos, os unicos lidos; child[1]: os dos curriculos inativos, quando houver
 group = {
     "parentId": parent_id,
     "parentName": PARENT_NAME,
     "childName": CHILD_NAME,
     "parentJson": PARENT_JSON,
-    "child": [counters],
-    "childCount": len(count_by_key),
+    "child": [counters_text(active)] + ([counters_text(inactive)] if inactive else []),
+    "childCount": len(active),
 }
-print("chaves:", len(count_by_key), "| enderecos liberados entre elas:", len([k for k in count_by_key if k in allowed]),
-      "| visualizacoes contadas:", sum(count_by_key.values()))
+count_by_key = active
+print("chaves ativas:", len(active), "| inativas:", len(inactive),
+      "| enderecos liberados entre as ativas:", len([k for k in active if k in allowed]),
+      "| contagens ativas somadas:", sum(active.values()))
 
 if simulate:
     print("SIMULACAO: nada gravado")

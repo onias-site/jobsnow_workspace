@@ -90,6 +90,7 @@ vis_skill_fix_hierarchy_item_rejected	VisEntitySkillFixHierarchyItemPending (gem
 vis_skill_fix_hierarchy_pending	VisEntitySkillFixHierarchyPending	nao-levar		nao
 vis_invalid_linkedin_report	VisEntityInvalidLinkedinReport	nao-levar		nao
 vis_invalid_linkedin_report_solved	VisEntityInvalidLinkedinReport (gemea)	nao-levar		nao
+vis_allow_linkedin_viewing	VisEntityAllowLinkedinViewing	nao-levar		nao
 vis_skill_pending	VisEntitySkillPending	nao-levar		nao
 vis_skill_rejected	VisEntitySkillRejected	nao-levar		nao
 vis_skill_reviewed	VisEntitySkillReviewed	nao-levar		nao

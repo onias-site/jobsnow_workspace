@@ -146,8 +146,19 @@ def es_cat_indices():
     # a mesma lista de /_cat/indices?s=docs.count:desc,index:asc&v=true, em texto, do ES de producao
     ensure_tunnel()
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    request = urllib.request.Request("http://127.0.0.1:%d/_cat/indices?s=docs.count:desc,index:asc&v=true" % TUNNEL_PORT)
     auth = es_auth()
+    # indice sem refresh_interval e sem busca ha 30 s fica "search idle": nao faz o refresh agendado e o docs.count
+    # do _cat/indices para no ultimo refresh (2026-12-10: vis_job_posting mostrava 2 de 30 gravadas). O _refresh antes
+    # da lista poe as gravacoes recentes no docs.count; se falhar, a lista sai assim mesmo
+    refresh = urllib.request.Request("http://127.0.0.1:%d/_refresh" % TUNNEL_PORT, data=b"", method="POST")
+    if auth:
+        refresh.add_header("Authorization", auth)
+    try:
+        with opener.open(refresh, timeout=60) as response:
+            response.read()
+    except Exception:
+        pass
+    request = urllib.request.Request("http://127.0.0.1:%d/_cat/indices?s=docs.count:desc,index:asc&v=true" % TUNNEL_PORT)
     if auth:
         request.add_header("Authorization", auth)
     with opener.open(request, timeout=120) as response:

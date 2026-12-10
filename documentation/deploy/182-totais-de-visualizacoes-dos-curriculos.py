@@ -1,23 +1,26 @@
-# Totais de visualizacoes dos curriculos num grupo unico (2026-12-10): um contador novo em jn_grouper
-# (@CcpEntityGrouperChildCounter de vis_viewed_resume com JnGrouperChildPreferredCounterOnBothSidesEntityBeforeWrite, um
-# historico como o do script 108: cada recrutador conta 1 vez por curriculo, desativar ou apagar a visualizacao nao
-# desconta, rever ou voltar da gemea nao soma de novo):
-#   parentName vis_virtual_resume_views_totals, parentJson {"counter": "resumeViews"}, childName vis_viewed_resume,
-#   child ["{\"<chave>\":n,...}"], childCount = numero de chaves. Um grupo so, disputado por todos os curriculos.
+# Totais de visualizacoes dos curriculos, um grupo por mes (2026-12-10): um contador novo em jn_grouper
+# (@CcpEntityGrouperChildCounter de vis_viewed_resume com JnGrouperChildPreferredCounterOnBothSidesEntityBeforeWrite):
+# cada recrutador conta 1 vez por curriculo e mes (o mes do campo date da visualizacao), desativar ou apagar a
+# visualizacao nao desconta, rever no mesmo mes ou voltar da gemea nao soma de novo:
+#   parentName vis_virtual_resume_views_totals, parentJson {"counter": "resumeViews", "monthYear": "yyyyMM"},
+#   childName vis_viewed_resume, child ["{\"<chave>\":n,...}"], childCount = numero de chaves. Um grupo por mes,
+#   disputado por todos os curriculos; a tela "Rankings deste mes" le o do mes corrente.
 #   A chave de um curriculo e o seu id no vis_resume; enquanto o LinkedIn dele estiver em vis_allow_linkedin_viewing,
 #   a chave e o endereco legivel, no lugar dos ids dos curriculos que o usam (com o maior dos totais deles, que contam
 #   as mesmas visualizacoes).
 # Desde 2026-12-10 o curriculo inativo nao conta: as chaves dele ficam em child[1], a parte inativa do grupo, que
 # nada le nem conta; o apagado sai do grupo.
-# Este script recalcula o grupo do zero a partir das visualizacoes ja gravadas, nas duas pontas (vis_viewed_resume e
-# vis_inactive_viewed_resume), e dos enderecos de vis_allow_linkedin_viewing (o indice do script 181).
+# Este script recalcula do zero o grupo de um mes (o corrente, ou --mes=AAAAMM) a partir das visualizacoes ja gravadas
+# com date nesse mes, nas duas pontas (vis_viewed_resume e vis_inactive_viewed_resume), e dos enderecos de
+# vis_allow_linkedin_viewing (o indice do script 181).
 # Roda DEPOIS do script 181 e do deploy dos consumidores (antes dele, uma visualizacao gravada pelo codigo antigo nao
 # seria contada). Uma visualizacao gravada entre a leitura e a escrita deste script se perde: rodar de novo corrige
 # (idempotente, sobrescreve o grupo).
 # Uso: powershell -File com-tunel-de-producao.ps1 -Script 182-totais-de-visualizacoes-dos-curriculos.py
-#      ou: ES_DESTINO_AUTH=<valor> python 182-totais-de-visualizacoes-dos-curriculos.py [destino] [--simular]
+#      ou: ES_DESTINO_AUTH=<valor> python 182-totais-de-visualizacoes-dos-curriculos.py [destino] [--simular] [--mes=AAAAMM]
 #      (sem destino: o tunel de producao, http://127.0.0.1:9210; para o ES local, http://127.0.0.1:9200)
 # Imprime so contagens, sem dados pessoais.
+import datetime
 import hashlib
 import json
 import os
@@ -26,7 +29,6 @@ import urllib.error
 import urllib.request
 
 PARENT_NAME = "vis_virtual_resume_views_totals"
-PARENT_JSON = {"counter": "resumeViews"}
 CHILD_NAME = "vis_viewed_resume"
 GROUPER = "jn_grouper"
 ALLOW_INDEX = "vis_allow_linkedin_viewing"
@@ -34,6 +36,10 @@ VIEW_INDEXES = ("vis_viewed_resume", "vis_inactive_viewed_resume")
 
 arguments = [argument for argument in sys.argv[1:] if not argument.startswith("--")]
 simulate = "--simular" in sys.argv[1:]
+# o mes carregado, yyyyMM: --mes=AAAAMM, ou o mes corrente (hora local, a do Brasil, como a JVM dos consumidores)
+month_options = [argument[len("--mes="):] for argument in sys.argv[1:] if argument.startswith("--mes=")]
+MONTH = month_options[0] if month_options else datetime.datetime.now().strftime("%Y%m")
+PARENT_JSON = {"counter": "resumeViews", "monthYear": MONTH}
 target_url = arguments[0].rstrip("/") if arguments else "http://127.0.0.1:9210"
 auth = os.environ.get("ES_DESTINO_AUTH", "")
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -80,7 +86,7 @@ def scroll(index, body):
 
 
 status, cluster = call("GET", "/")
-print("destino:", target_url, cluster.get("cluster_name"))
+print("destino:", target_url, cluster.get("cluster_name"), "| mes:", MONTH)
 status, _ = call("HEAD", "/" + ALLOW_INDEX)
 if status == 404:
     print(ALLOW_INDEX, "nao existe: rode antes o script 181")
@@ -118,15 +124,26 @@ def resume_key(hashed_email, address):
     return address if address and address in allowed else ccp_id({"email": hashed_email})
 
 
-# cada visualizacao (um recrutador x um LinkedIn) conta 1 para cada curriculo do LinkedIn, na parte da situacao dele,
-# sob o endereco liberado ou o id do curriculo
+def month_of(date):
+    # date: dd/MM/yyyy HH:mm:ss; sem date, o mes corrente (como VisResumeViewsOfTheMonthCombinations)
+    if not date:
+        return datetime.datetime.now().strftime("%Y%m")
+    return date[6:10] + date[3:5]
+
+
+# cada visualizacao do mes (um recrutador x um LinkedIn) conta 1 para cada curriculo do LinkedIn, na parte da situacao
+# dele, sob o endereco liberado ou o id do curriculo
 active = {}
 inactive = {}
 for index in VIEW_INDEXES:
     total = 0
+    other_month = 0
     without_resume = 0
-    for hit in scroll(index, {"size": 2000, "_source": ["linkedin"]}):
+    for hit in scroll(index, {"size": 2000, "_source": ["linkedin", "date"]}):
         total += 1
+        if month_of(hit["_source"].get("date")) != MONTH:
+            other_month += 1
+            continue
         linkedin_hash = hit["_source"].get("linkedin")
         targets = set()
         for hashed_email in emails_by_linkedin_hash.get(linkedin_hash, []):
@@ -140,18 +157,10 @@ for index in VIEW_INDEXES:
         for side, key in targets:
             counters = active if side == "ativo" else inactive
             counters[key] = counters.get(key, 0) + 1
-    print(index, "visualizacoes:", total, f"(de LinkedIn sem curriculo: {without_resume})")
+    print(index, "visualizacoes:", total, f"(de outro mes: {other_month}; do mes, de LinkedIn sem curriculo: {without_resume})")
 
-# o curriculo inativo que nunca contou fica na parte inativa com 0 (nada o conta enquanto estiver inativo); o
-# endereco liberado ainda sem contagem entra com 0 na parte ativa (o grupo decide a chave pela presenca dela)
-for hashed_email, (side, address) in resume_by_email.items():
-    key = resume_key(hashed_email, address)
-    if side == "inativo" and key not in active:
-        inactive.setdefault(key, 0)
-for address in allowed:
-    if address not in inactive:
-        active.setdefault(address, 0)
-
+# desde 2026-12-10 quem chama escolhe a chave (o endereco liberado ou o id) e o curriculo inativo nao e contado: nao
+# ha mais chaves com 0 (lapide do inativo, endereco liberado sem contagem)
 parent_id = ccp_id(PARENT_JSON)
 group_id = ccp_id({"parentId": parent_id, "parentName": PARENT_NAME, "childName": CHILD_NAME})
 

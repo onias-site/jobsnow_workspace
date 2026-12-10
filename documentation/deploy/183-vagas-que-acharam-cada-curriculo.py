@@ -1,21 +1,23 @@
-# Vagas do /salvarVaga que acharam cada curriculo, num grupo unico (2026-12-10): um contador novo em jn_grouper, escrito
-# pelo after insert de vis_job_posting (VisBusinessCountTheJobPostingInTheResumeTotals): cada vaga inserida conta 1 para
-# cada curriculo achado (resumeIds); a recusada nao e inserida e nao conta.
-#   parentName vis_virtual_resume_job_posting_totals, parentJson {"counter": "resumeJobPostings"}, childName
-#   vis_job_posting, child ["{\"<chave>\":n,...}"], childCount = numero de chaves. Um grupo so, disputado por todos.
+# Vagas do /salvarVaga que acharam cada curriculo, um grupo por mes (2026-12-10): um contador novo em jn_grouper,
+# escrito pelo after insert de vis_job_posting (VisBusinessCountTheJobPostingInTheResumeTotals): cada vaga inserida
+# conta 1 para cada curriculo achado (resumeIds), no grupo do mes da insercao; a recusada nao e inserida e nao conta.
+#   parentName vis_virtual_resume_job_posting_totals, parentJson {"counter": "resumeJobPostings", "monthYear": "yyyyMM"},
+#   childName vis_job_posting, child ["{\"<chave>\":n,...}"], childCount = numero de chaves. Um grupo por mes,
+#   disputado por todos; a tela "Rankings deste mes" le o do mes corrente.
 #   A chave e o id do curriculo no vis_resume; enquanto o LinkedIn dele estiver em vis_allow_linkedin_viewing, e o
 #   endereco legivel, que conta uma vez a vaga que achou varios curriculos do mesmo endereco.
 # Os registros de vis_job_posting duram a semana, mas os grupos vis_virtual_resume_job_posting_week (desde 2026-12-01,
-# quando resumeIds nasceu) guardam, por curriculo e semana, o id de cada vaga que o achou: este script recalcula o grupo
-# do zero a partir deles (vagas distintas por chave).
+# quando resumeIds nasceu) guardam, por curriculo e semana, o id e o timestamp de cada vaga que o achou: este script
+# recalcula do zero o grupo de um mes (o corrente, ou --mes=AAAAMM) a partir das vagas desse mes (distintas por chave).
 # Desde 2026-12-10 o curriculo inativo nao conta: as chaves dele ficam em child[1], a parte inativa do grupo, que
 # nada le nem conta; o apagado sai do grupo.
 # Roda DEPOIS do script 181 e do deploy dos consumidores. Uma vaga contada entre a leitura e a escrita deste script se
 # perde: rodar de novo corrige (idempotente, sobrescreve o grupo).
 # Uso: powershell -File com-tunel-de-producao.ps1 -Script 183-vagas-que-acharam-cada-curriculo.py
-#      ou: ES_DESTINO_AUTH=<valor> python 183-vagas-que-acharam-cada-curriculo.py [destino] [--simular]
+#      ou: ES_DESTINO_AUTH=<valor> python 183-vagas-que-acharam-cada-curriculo.py [destino] [--simular] [--mes=AAAAMM]
 #      (sem destino: o tunel de producao, http://127.0.0.1:9210; para o ES local, http://127.0.0.1:9200)
 # Imprime so contagens, sem dados pessoais.
+import datetime
 import hashlib
 import json
 import os
@@ -24,7 +26,6 @@ import urllib.error
 import urllib.request
 
 PARENT_NAME = "vis_virtual_resume_job_posting_totals"
-PARENT_JSON = {"counter": "resumeJobPostings"}
 CHILD_NAME = "vis_job_posting"
 WEEK_PARENT_NAME = "vis_virtual_resume_job_posting_week"
 GROUPER = "jn_grouper"
@@ -32,6 +33,10 @@ ALLOW_INDEX = "vis_allow_linkedin_viewing"
 
 arguments = [argument for argument in sys.argv[1:] if not argument.startswith("--")]
 simulate = "--simular" in sys.argv[1:]
+# o mes carregado, yyyyMM: --mes=AAAAMM, ou o mes corrente (hora local, a do Brasil, como a JVM dos consumidores)
+month_options = [argument[len("--mes="):] for argument in sys.argv[1:] if argument.startswith("--mes=")]
+MONTH = month_options[0] if month_options else datetime.datetime.now().strftime("%Y%m")
+PARENT_JSON = {"counter": "resumeJobPostings", "monthYear": MONTH}
 target_url = arguments[0].rstrip("/") if arguments else "http://127.0.0.1:9210"
 auth = os.environ.get("ES_DESTINO_AUTH", "")
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -78,7 +83,7 @@ def scroll(index, body):
 
 
 status, cluster = call("GET", "/")
-print("destino:", target_url, cluster.get("cluster_name"))
+print("destino:", target_url, cluster.get("cluster_name"), "| mes:", MONTH)
 status, _ = call("HEAD", "/" + ALLOW_INDEX)
 if status == 404:
     print(ALLOW_INDEX, "nao existe: rode antes o script 181")
@@ -105,9 +110,11 @@ def resume_key(hashed_email, address):
     return address if address and address in allowed else ccp_id({"email": hashed_email})
 
 
-# as vagas distintas de cada chave, pelos grupos de curriculo e semana, na parte da situacao do curriculo
+# as vagas distintas do mes de cada chave, pelos grupos de curriculo e semana, na parte da situacao do curriculo (o mes
+# pelo timestamp da vaga, em milissegundos, na hora local)
 job_postings_by_key = {}
 groups = 0
+other_month = 0
 for hit in scroll(GROUPER, {"size": 1000, "_source": ["parentJson", "child"], "query": {"bool": {"filter": [
         {"term": {"parentName": WEEK_PARENT_NAME}}, {"term": {"childName": CHILD_NAME}}]}}}):
     groups += 1
@@ -117,22 +124,18 @@ for hit in scroll(GROUPER, {"size": 1000, "_source": ["parentJson", "child"], "q
     side, address = resume_by_email[hashed_email]
     ids = job_postings_by_key.setdefault((side, resume_key(hashed_email, address)), set())
     for child in hit["_source"].get("child") or []:
-        ids.add(json.loads(child)["id"])
-print(WEEK_PARENT_NAME, "grupos:", groups)
+        job_posting = json.loads(child)
+        if datetime.datetime.fromtimestamp(job_posting["timestamp"] / 1000).strftime("%Y%m") != MONTH:
+            other_month += 1
+            continue
+        ids.add(job_posting["id"])
+print(WEEK_PARENT_NAME, "grupos:", groups, "| vagas de outro mes:", other_month)
 
-active = {key: len(ids) for (side, key), ids in job_postings_by_key.items() if side == "ativo"}
-inactive = {key: len(ids) for (side, key), ids in job_postings_by_key.items() if side == "inativo"}
+active = {key: len(ids) for (side, key), ids in job_postings_by_key.items() if side == "ativo" and ids}
+inactive = {key: len(ids) for (side, key), ids in job_postings_by_key.items() if side == "inativo" and ids}
 
-# o curriculo inativo que nunca contou fica na parte inativa com 0 (nada o conta enquanto estiver inativo); o
-# endereco liberado ainda sem contagem entra com 0 na parte ativa (o grupo decide a chave pela presenca dela)
-for hashed_email, (side, address) in resume_by_email.items():
-    key = resume_key(hashed_email, address)
-    if side == "inativo" and key not in active:
-        inactive.setdefault(key, 0)
-for address in allowed:
-    if address not in inactive:
-        active.setdefault(address, 0)
-
+# desde 2026-12-10 quem chama escolhe a chave (o endereco liberado ou o id) e o curriculo inativo nao e contado: nao
+# ha mais chaves com 0 (lapide do inativo, endereco liberado sem contagem)
 parent_id = ccp_id(PARENT_JSON)
 group_id = ccp_id({"parentId": parent_id, "parentName": PARENT_NAME, "childName": CHILD_NAME})
 

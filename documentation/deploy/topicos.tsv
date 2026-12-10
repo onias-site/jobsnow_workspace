@@ -57,6 +57,7 @@ com.jb.business.bots.engine.JbBusinessRunBotCommand~user~setLanguage	4	600
 com.jb.business.bots.engine.JbBusinessRunBotCommand~user~showAllCommands	4	600
 com.js.entities.JsEntityContactUs	2	120
 com.vis.entities.VisEntityInvalidLinkedinReport	2	120
+com.vis.entities.VisEntityAllowLinkedinViewing	2	120
 com.vis.entities.VisEntityResumeMessage	2	120
 com.vis.entities.VisEntityRecruiter	2	120
 com.vis.entities.VisEntitySkill	2	120

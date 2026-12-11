@@ -15,7 +15,7 @@
 #   (jobsnow-vagas-do-bot-por-hora, de 2026-11-26 a 2026-12-03, aposentado: as vagas do /salvarVaga saem de minuto em
 #                                        minuto, pela fila VisBusinessPublishJobPostingsOfTheMinute que o Cloud Scheduler
 #                                        alimenta, nos consumidores da VM; script 153)
-#   jobsnow-reativacao-dos-recrutadores  dias 8, 18 e 28 de cada mes as 03:00 (desde 2026-12-07; dias 9 e 24 de 2026-12-02 a 2026-12-06)
+#   jobsnow-reativacao-dos-recrutadores  toda terca as 03:00 (desde 2026-12-11; dias 8, 18 e 28 de 2026-12-07 a 2026-12-10; dias 9 e 24 de 2026-12-02 a 2026-12-06)
 #                                        VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed: volta a vis_recruiter
 #                                        todo recrutador de vis_inactive_recruiter que nao esta em vis_recruiter_unsubscribed
 #                                        nem em jn_email_suppressed, refazendo os seus grupos no jn_grouper; um a um, como a
@@ -58,7 +58,7 @@ $jobs = @(
 	@{ Name = 'jobsnow-curriculos-aos-recrutadores'; Schedule = '0 4-23 * * 1-5'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendResumesToRecruiters' },
 	@{ Name = 'jobsnow-publicacao-das-vagas'; Schedule = '0 * * * *'; Process = 'com.vis.business.position.VisBusinessPublishPositionsInTheGroups' },
 	@{ Name = 'jobsnow-curriculos-semanais-das-vagas'; Schedule = '30 9 * * 1'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendWeeklyResumesOfThePositions' },
-	@{ Name = 'jobsnow-reativacao-dos-recrutadores'; Schedule = '0 3 8,18,28 * *'; Process = 'com.vis.business.recruiter.VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed'; Timeout = '14400s' }
+	@{ Name = 'jobsnow-reativacao-dos-recrutadores'; Schedule = '0 3 * * 2'; Process = 'com.vis.business.recruiter.VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed'; Timeout = '14400s' }
 )
 
 function Run([string]$label, [string[]]$arguments) {

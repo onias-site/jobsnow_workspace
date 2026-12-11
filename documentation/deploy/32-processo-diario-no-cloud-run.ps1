@@ -1,6 +1,6 @@
 # Processos agendados do cron.jar no Cloud Run, fora da VM (nao disputam a memoria da VM com o Elasticsearch e os
 # consumidores). Desde 2026-11-17 a mesma imagem (processo-diario.Dockerfile) serve a dois Cloud Run Jobs, cada um com o
-# seu agendamento no Cloud Scheduler (4 jobs desde 2026-11-24, 6 desde 2026-12-02, 7 desde 2026-12-03) e o processo (a classe) e a entrada JSON nos args do job:
+# seu agendamento no Cloud Scheduler (4 jobs desde 2026-11-24, 6 desde 2026-12-02, 7 desde 2026-12-03, 6 desde 2026-12-10) e o processo (a classe) e a entrada JSON nos args do job:
 #   jobsnow-backup-diario                todo dia as 00:10  JnBusinessBackupTheDatabase (backup por snapshot)
 #   (desde 2026-11-24 o backup e seguido, no mesmo job, do e-mail diario dos curriculos das vagas de frequencia daily;
 #   o processo aceita varios topicos separados por virgula, cada um roda mesmo que o anterior falhe; desde 2026-11-27,
@@ -20,10 +20,8 @@
 #                                        todo recrutador de vis_inactive_recruiter que nao esta em vis_recruiter_unsubscribed
 #                                        nem em jn_email_suppressed, refazendo os seus grupos no jn_grouper; um a um, como a
 #                                        visualizacao de curriculo, por isso com 4 h de limite (Timeout)
-#   jobsnow-relatorio-das-vagas          todo dia as 20:00 (desde 2026-12-03)  VisBusinessReportTheJobPostingTotals: e-mail a
-#                                        cada linha do parametro VisJobPostingReportSystemParameters.recipients com os
-#                                        totais do dia e do mes das vagas do /salvarVaga (vagas, rh adicionados, e-mails)
-#                                        lidos dos contadores do jn_grouper; templates pelo script 150
+#   (jobsnow-relatorio-das-vagas, de 2026-12-03 a 2026-12-10, aposentado a pedido do usuario: o e-mail das 20:00 com os
+#                                        totais das vagas do /salvarVaga; codigo, templates e parametro apagados pelo script 184)
 # Antes de 2026-11-17 havia um job so, jobsnow-processo-diario, com VisBusinessDailyScheduledProcess (o e-mail e depois o
 # backup) as 00:10; o backup virou jobsnow-backup-diario (Cloud Run nao renomeia: o script cria o novo e apaga o antigo
 # e o seu agendamento, com o historico de execucoes). O expurgo dos disposable e as supressoes do SendGrid rodam de hora em hora no jobsnow-reenvio-token-login (54).
@@ -60,8 +58,7 @@ $jobs = @(
 	@{ Name = 'jobsnow-curriculos-aos-recrutadores'; Schedule = '0 4-23 * * 1-5'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendResumesToRecruiters' },
 	@{ Name = 'jobsnow-publicacao-das-vagas'; Schedule = '0 * * * *'; Process = 'com.vis.business.position.VisBusinessPublishPositionsInTheGroups' },
 	@{ Name = 'jobsnow-curriculos-semanais-das-vagas'; Schedule = '30 9 * * 1'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendWeeklyResumesOfThePositions' },
-	@{ Name = 'jobsnow-reativacao-dos-recrutadores'; Schedule = '0 3 8,18,28 * *'; Process = 'com.vis.business.recruiter.VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed'; Timeout = '14400s' },
-	@{ Name = 'jobsnow-relatorio-das-vagas'; Schedule = '0 20 * * *'; Process = 'com.vis.business.job.posting.VisBusinessReportTheJobPostingTotals' }
+	@{ Name = 'jobsnow-reativacao-dos-recrutadores'; Schedule = '0 3 8,18,28 * *'; Process = 'com.vis.business.recruiter.VisBusinessReactivateRecruitersNotUnsubscribedNorSuppressed'; Timeout = '14400s' }
 )
 
 function Run([string]$label, [string[]]$arguments) {
@@ -127,7 +124,7 @@ foreach ($definition in $jobs) {
 }
 
 # jobs aposentados: apagados (agendamento e job) depois que os novos ja estao no ar
-foreach ($retired in @('jobsnow-processo-diario', 'jobsnow-vagas-do-bot-por-hora')) {
+foreach ($retired in @('jobsnow-processo-diario', 'jobsnow-vagas-do-bot-por-hora', 'jobsnow-relatorio-das-vagas')) {
 	if (Exists @('scheduler', 'jobs', 'describe', $retired, "--project=$Project", "--location=$Region")) {
 		Run "agendamento aposentado $retired" @('scheduler', 'jobs', 'delete', $retired, "--project=$Project", "--location=$Region", '--quiet')
 	}

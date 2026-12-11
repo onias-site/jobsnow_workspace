@@ -20,7 +20,9 @@ public class DumpBotConfigurationSeeds {
 	private static final List<String> CONFIGURATION_INDEXES = List.of("jn_bot_command", "jn_bot_command_step",
 			"jn_bot_command_step_end_message", "jn_bot_command_name", "jn_system_message",
 			// desde 2026-12-10 (script 185): os templates e os parametros das mensagens instantaneas, como o chamado ao operador
-			"jn_instant_messenger_template_message", "jn_instant_messenger_parameters_to_send");
+			"jn_instant_messenger_template_message", "jn_instant_messenger_parameters_to_send",
+			// desde 2026-12-10 (script 186): o texto de ajuda de cada comando
+			"jn_bot_command_explanation");
 
 	public static void main(String[] args) throws Exception {
 		CcpDependencyInjection.loadAllDependencies(CcpGsonJsonHandler.INSTANCE,

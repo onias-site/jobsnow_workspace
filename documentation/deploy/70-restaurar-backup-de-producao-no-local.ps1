@@ -3,7 +3,7 @@
 # Indices locais que nao estao no snapshot (entidades ainda nao levadas a producao) ficam como estao. O legado fica no 7.4.
 # Uso: powershell -File 70-restaurar-backup-de-producao-no-local.ps1          (roda agora)
 #      powershell -File 70-restaurar-backup-de-producao-no-local.ps1 -Agendar (cria a tarefa \jobsnow\Backup de producao no local)
-param([switch]$Agendar, [string]$Horario = '05:30')
+param([switch]$Agendar, [string]$Horario = '10:00')
 
 $ErrorActionPreference = 'Stop'
 $taskName = 'Backup de producao no local'

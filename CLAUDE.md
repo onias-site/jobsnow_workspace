@@ -125,6 +125,7 @@ Named rules that govern how classes are written and how requests are interpreted
 ### Code shape
 
 - **Separated Business Type (SBT)** — every action is a class or enum item that implements `CcpBusiness`, directly or indirectly.
+- **No Delegate Only Service (NDOS)** — the flow endpoint <-> service <-> business has a service (an item of a `JnService` enum) only when it orchestrates or has logic of its own (e.g. `JsServiceLogin`); an item that would only call `X.INSTANCE.execute(json)` does not exist: the endpoint calls the business directly through `CcpBusiness.executeFromTheEndpoint(Map)` (since 2026-12-14), the validation of the input being the business's `getJsonValidationClass`, and a service enum left without items is deleted.
 - **Dto Less (DL)** — no classes representing data (VO, DTO, Bean, Record, Model or similar); use `CcpJsonRepresentation`, which wraps a map and is parsed to and from JSON through `CcpJsonHandler`.
 - **Dto Less Validation (DLV)** — validation happens in `CcpBusiness.execute`, which calls `CcpJsonValidatorEngine.validateJson`.
 - **Immutable Object (IMO)** — classes that hold data are immutable.

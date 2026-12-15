@@ -68,3 +68,6 @@ com.vis.entities.VisEntityViewedResume	2	120
 com.vis.entities.VisEntityResumeDailyAction	2	120
 com.jn.entities.JnEntityTicketDailyLimit	2	120
 com.vis.business.job.posting.VisBusinessPublishJobPostingsOfTheMinute	1	600
+com.jn.entities.JnEntityDataExclusionRequestPending	2	120
+com.js.business.data.exclusion.JsBusinessDeleteTheDataOfTheEmailFromJs	1	600
+com.vis.business.data.exclusion.VisBusinessDeleteTheDataOfTheEmailFromVis	1	600

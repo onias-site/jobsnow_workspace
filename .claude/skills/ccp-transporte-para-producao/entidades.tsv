@@ -39,6 +39,8 @@ jn_command_reallowed_to_user	JnEntityCommandNotAllowedToUser (gemea)	nao-levar		
 jn_disposable_record	JnEntityDisposableRecord	nao-levar		nao
 jn_email_message_sent	JnEntityEmailMessageSent	nao-levar		nao
 jn_email_suppressed	JnEntityEmailSuppressed	nao-levar		nao
+jn_data_exclusion_request_pending	JnEntityDataExclusionRequestPending	nao-levar		nao
+jn_data_exclusion_request_solved	JnEntityDataExclusionRequestPending (gemea)	nao-levar		nao
 jn_email_temporarily_blocked	JnEntityEmailTemporarilyBlocked	nao-levar		nao
 jn_grouper	JnEntityGrouper	nao-levar		nao
 jn_inactive_grouper	JnEntityGrouper (gemea)	nao-levar		nao

@@ -1,7 +1,6 @@
 ---
 name: ccp-commit-e-push
-description: Sugere a mensagem de commit do dia a partir do que mudou nos repositórios do workspace e já roda o fazPushEmTodosProjetosLocais.bat com ela (add, commit e push na raiz e em cada módulo), respondendo sozinho aos prompts do .bat, e no fim mostra a mensagem que ficou gravada no commit. Use quando pedirem "sugira uma mensagem de commit", "mensagem para o fazPush", "faz o push de tudo", "commita e sobe tudo", "rode o fazPushEmTodosProjetosLocais".
-disable-model-invocation: true
+description: Sugere a mensagem de commit do dia a partir do que mudou nos repositórios do workspace e já roda o fazPushEmTodosProjetosLocais.bat com ela (add, commit e push na raiz e em cada módulo), respondendo sozinho aos prompts do .bat, e no fim mostra a mensagem que ficou gravada no commit. Uso - /ccp-commit-e-push. Use também sem o comando, quando o usuário pedir para fazer push, subir ou enviar tudo para o remoto (ex. "faça push de tudo", "faz o push", "commita e sobe tudo", "manda tudo pro git", "rode o fazPushEmTodosProjetosLocais", "sugira uma mensagem de commit", "mensagem para o fazPush"). Nunca por iniciativa própria, só porque uma alteração terminou ou um commit foi feito; "faz o deploy" ou "sobe a js" são da ccp-deploy, não daqui.
 ---
 
 # Mensagem de commit e push de todos os repositórios

@@ -19,7 +19,7 @@ import com.vis.entities.VisEntityPosition;
 /**
  * Executor do script 202 (2026-12-17): troca a area (resumeType) de vagas ativas de um recrutador, lidas pelo id em
  * vis_position, e grava cada uma pela entidade, com os decorators (grupos e contadores do jn_grouper, dia de publicacao).
- * Confere que o hash do e-mail e o recrutador da vaga e que a chave recalculada da o mesmo id (a vaga nao muda de id).
+ * Confere, lendo pela entidade com a chave do e-mail, que a vaga e deste recrutador (a vaga nao muda de id).
  * Mostra quantas habilidades o skills/fromText acha na descricao. Sem --gravar so mostra o que mudaria.
  * <p>
  * Uso: {@code <email do recrutador> <resumeType novo> <id,id,...> [--gravar]}
@@ -61,9 +61,11 @@ public class ChangePositionResumeType {
 			CcpJsonRepresentation position = stored.getJsonPiece(fields)
 					.put(VisEntityPosition.Fields.recruiter, email)
 					.put(VisEntityPosition.Fields.resumeType, resumeType);
-			String recalculatedId = VisEntityPosition.ENTITY.calculateId(position);
-			if(false == id.equals(recalculatedId)) {
-				System.out.println(id + ": FALHA, a chave com " + email + " da o id " + recalculatedId + " (outro recrutador?)");
+			// calculateId nao aplica o hash do e-mail (o transformer roda no save e na leitura): a leitura pela entidade, com a
+			// chave do e-mail, e que confere que a vaga e deste recrutador e que o save regrava o mesmo id
+			boolean sameKey = VisEntityPosition.ENTITY.exists(position);
+			if(false == sameKey) {
+				System.out.println(id + ": FALHA, a entidade nao acha a vaga pela chave com " + email + " (outro recrutador?)");
 				failures++;
 				continue;
 			}
@@ -77,7 +79,7 @@ public class ChangePositionResumeType {
 			}
 			VisEntityPosition.ENTITY.save(position);
 			CcpJsonRepresentation written = crud.getOneById("vis_position", id);
-			Integer writtenResumeType = written.getAsIntegerNumber(VisEntityPosition.Fields.resumeType);
+			Integer writtenResumeType = written.isEmpty() ? -1 : written.getAsIntegerNumber(VisEntityPosition.Fields.resumeType);
 			boolean ok = writtenResumeType == resumeType;
 			System.out.println("  " + (ok ? "gravado e conferido" : "FALHA: resumeType gravado " + writtenResumeType));
 			failures += ok ? 0 : 1;

@@ -1,5 +1,9 @@
 # Plano: CDN nas estatísticas das skills (`api.onias.site/statistics/skills/*`)
 
+> Desde 2026-12-21 cada `vis_job_posting` inserida muda os contadores do mês corrente e do histórico na hora, então só os
+> meses passados ficam 1 ano no CDN; todo o resto fica 1 hora (`VisSkillStatisticsCacheControl`). Uma carga ou um
+> `VisBusinessRecalculateSkillStatistics` continua exigindo a invalidação (script 213).
+
 Escrito e aplicado em 2026-11-03, junto com a rota `/privacy-policy` da js (back-end `jobsnow-js-privacy-backend`,
 invalidação no `20`). Passo 2 dispensado: o CDN guardou as respostas mesmo com o `Vary` do CORS. `localStorage` de 24
 horas: aceito (primeira saída).

@@ -2,8 +2,10 @@
 setlocal
 
 rem Recalcula tudo o que vem dos anuncios do Telegram, para vagas antigas enxergarem skills novas ou regras de texto novas:
-rem APAGA vis_telegram_position, os graficos, os grupos de estatistica e as copias do descartavel e rele todos os arquivos
+rem APAGA vis_telegram_position, os grupos de contadores das estatisticas e as copias do descartavel e rele todos os arquivos
 rem com o executaCargaTelegram.bat, que recalcula as estatisticas e o ranking de vis_skill no final.
+rem Desde 2026-12-21 a tabela tem tambem os anuncios das vagas de vis_job_posting, que nao estao em arquivo nenhum: eles se
+rem perdem aqui e voltam na restauracao de producao das 10:00.
 rem Os arquivos nunca sao excluidos aqui. Nada e apagado de vis_recruiter nem de vis_skill.
 rem Precisa do Elasticsearch local no ar. Os modulos entram pelos jars do ~/.m2: depois de mudar codigo, rode antes
 rem "mvn -o install -DskipTests" nos modulos alterados (ou "mvn clean install" na raiz).
@@ -55,13 +57,13 @@ if not "%CONFIRMATION%"=="APAGAR" (
     exit /b 1
 )
 
-echo Apagando as vagas e os graficos...
-curl -s -S -f -X POST "%ES%/vis_telegram_position,vis_statis_skill_line_chart,vis_statis_skill_pie_chart/%OPTIONS%" -H "Content-Type: application/json" -d "{\"query\":{\"match_all\":{}}}"
+echo Apagando as vagas...
+curl -s -S -f -X POST "%ES%/vis_telegram_position/%OPTIONS%" -H "Content-Type: application/json" -d "{\"query\":{\"match_all\":{}}}"
 if errorlevel 1 goto :failed
 echo.
 
 echo Apagando os grupos de estatistica...
-curl -s -S -f -X POST "%ES%/jn_grouper/%OPTIONS%" -H "Content-Type: application/json" -d "{\"query\":{\"terms\":{\"parentName\":[\"vis_statis_skill\",\"vis_statis_skill_line_chart\",\"vis_statis_skill_pie_chart\",\"vis_statis_skill_all_regions\"]}}}"
+curl -s -S -f -X POST "%ES%/jn_grouper/%OPTIONS%" -H "Content-Type: application/json" -d "{\"query\":{\"terms\":{\"parentName\":[\"vis_statis_skill\",\"vis_statis_skill_pie_chart\",\"vis_statis_skill_all_regions\",\"vis_statis_skill_history\"]}}}"
 if errorlevel 1 goto :failed
 echo.
 

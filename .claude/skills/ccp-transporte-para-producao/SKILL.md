@@ -13,14 +13,13 @@ Esta skill não é um comando. É a regra que se aplica sempre que uma alteraç�
 
 ### 1. Dado de entidade de configuração vai para produção
 
-Inserir, alterar ou apagar um registro numa entidade de regra `igual`, `adaptar`, `merge` ou `carga` em [entidades.tsv](entidades.tsv) exige um script que leve a mudança, com o mesmo `_id` do local. Isso vale também quando a mudança é só no seed do código, porque o seed não roda em produção. Exemplos: uma mensagem nova em `JnEntitySystemMessage`, um texto de template, um comando novo do bot.
+Inserir, alterar ou apagar um registro numa entidade de regra `igual`, `adaptar` ou `merge` em [entidades.tsv](entidades.tsv) exige um script que leve a mudança, com o mesmo `_id` do local. Isso vale também quando a mudança é só no seed do código, porque o seed não roda em produção. Exemplos: uma mensagem nova em `JnEntitySystemMessage`, um texto de template, um comando novo do bot.
 
 | Regra | O que o script faz | Entidades |
 |---|---|---|
 | `igual` | copia da origem para o destino, sobrescrevendo | templates de e-mail e Telegram, `jn_system_message`, `jn_system_parameter`, os 8 `jn_bot_command*` e `jn_bot_update_handler`, `jb_bot`, `jb_bot_explanation`, `jn_session_validator`, `jn_write_event_subscribers`, `vis_skill_dictionary` |
 | `adaptar` | copia, mas os campos de ambiente recebem o valor de produção | `jn_email_parameters_to_send` (`sender`, `moreParameters`), `jn_instant_messenger_parameters_to_send` (`chatId`, `moreParameters`), `jb_bot_allowed_user` (`allowedUser`) |
-| `merge` | só acrescenta ou atualiza, nunca substitui o índice (produção também escreve nele) | `vis_skill` (aprovações do operador), `vis_recruiter` e `vis_inactive_recruiter` (cadastro, inativação e reativação) |
-| `carga` | vai em bloco, com os grupos do `jn_grouper`, pela sequência dos scripts 10, 11 e 21 | `vis_telegram_position`, `vis_statis_skill_line_chart`, `vis_statis_skill_pie_chart` |
+| `merge` | só acrescenta ou atualiza, nunca substitui o índice (produção também escreve nele) | `vis_skill` (aprovações do operador), `vis_recruiter` e `vis_inactive_recruiter` (cadastro, inativação e reativação), `vis_telegram_position` (desde 2026-12-21 cada `vis_job_posting` inserida grava a sua; depois de levar uma carga, rodar `VisBusinessRecalculateSkillStatistics` e `VisBusinessRecalculateSkillRanking` no job do `cron.jar`: o bulk não passa pelos contadores) |
 | `nao-levar` | nada: produção é a fonte da verdade | dado do usuário, decisões do operador, estado do bot e dos processos, logs, histórico de envio, supressões do provedor, mecânica dos decorators |
 
 Uma entidade fica em `nao-levar` quando o registro nasce de uma ação do usuário final ou quando é escrito por terceiros (operador, provedor, processo agendado), mesmo que fale do usuário. Exemplos: `JnEntityCommandNotAllowedToUser`, `JnEntityEmailSuppressed`, `VisEntityRecruiterFirstEmail`.
@@ -70,7 +69,7 @@ ES_DESTINO_AUTH=<valor> python -X utf8 .claude/skills/ccp-transporte-para-produc
 | 1 | os índices do código (configuradores `(Jn\|Vis\|Jb\|Js)Entity*` e suas `twinEntityName`) contra os do destino: falta criar, falta apagar |
 | 2 | o mapeamento da origem contra o do destino: campo faltando, campo sobrando, tipo diferente. Objeto `"enabled": false` (`json`, `headers`, `moreParameters`) conta como um campo só. `"dynamic": "true"`, em qualquer dos lados, é pendência: proibido desde 2026-11-20 (regra NDM), reindexar como `"enabled": false` (script 99). Campo que falta vai pelo script 43 |
 | 3 | toda string `com.(ccp\|jn\|vis\|jb\|js)...` gravada nos índices com `varrer_classes=sim`: precisa existir no código como classe, tipo aninhado ou item de enum. Se não existir, é renomeio sem script |
-| 4 | os registros das entidades levadas: faltando, diferentes (ignorando os campos de ambiente do `adaptar`) ou sobrando. No `merge` só aponta o que falta; na `carga` compara contagens |
+| 4 | os registros das entidades levadas: faltando, diferentes (ignorando os campos de ambiente do `adaptar`) ou sobrando. No `merge` só aponta o que falta |
 
 Ele sai com 1 quando há pendência. Rode a checagem:
 

@@ -48,7 +48,7 @@ UTIL = set('CacheDeletionMarks JnEmailHtml VisEmailHtml JnMessages VisMessages J
            'JsTelegramWebhookSecret JsContactUsMessageValues VisRecruiterDomainGroups VisResumeEmails '
            'VisResumeLinkedinEmails VisSkillDictionary VisSkillDictionarySnapshot VisSkillWordsByInitials '
            'VisSkillsInText VisTelegramContact VisTelegramDdd VisTelegramMessages VisTelegramPositionText '
-           'VisTelegramPositionsIndex VisTelegramSeniority VisWhatsAppMessages CcpOtherConstants'.split())
+           'VisTelegramPositionsIndex VisStatisSkillCounterGroups VisJobPostingStatistics VisTelegramSeniority VisWhatsAppMessages CcpOtherConstants'.split())
 ENTITY_INFRA = {'CcpBulkItem'}
 BOT = re.compile(r'(BotConfiguration|Conversation|^JsSupportContactUsAnswer|^VisSupportSkillFixHierarchyAnswer|'
                  r'^JnBotConfigurationSeeds|^JbSupportPendingTicketsList|^JnSupportIgnoredUsersList|ReviewMessage|'

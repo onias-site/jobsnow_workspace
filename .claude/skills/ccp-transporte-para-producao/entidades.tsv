@@ -24,9 +24,7 @@ jb_bot_allowed_user	JbEntityBotAllowedUser	adaptar	allowedUser	nao
 vis_skill	VisEntitySkill	merge		nao
 vis_recruiter	VisEntityRecruiter	merge		nao
 vis_inactive_recruiter	VisEntityRecruiter (gemea)	merge		nao
-vis_telegram_position	VisEntityTelegramPosition	carga		nao
-vis_statis_skill_line_chart	VisEntityStatisSkillLineChart	carga		nao
-vis_statis_skill_pie_chart	VisEntityStatisSkillPieChart	carga		nao
+vis_telegram_position	VisEntityTelegramPosition	merge		nao
 jb_bot_command_step_session	JbEntityBotCommandStepSession	nao-levar		sim
 jb_pending_tickets	JbEntityPendingTickets	nao-levar		sim
 jn_support_pending_command	JnEntitySupportPendingCommand	nao-levar		sim

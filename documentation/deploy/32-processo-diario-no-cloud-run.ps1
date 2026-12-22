@@ -5,7 +5,9 @@
 #   (desde 2026-11-24 o backup e seguido, no mesmo job, do e-mail diario dos curriculos das vagas de frequencia daily;
 #   o processo aceita varios topicos separados por virgula, cada um roda mesmo que o anterior falhe; desde 2026-11-27,
 #   entre os dois, JnBusinessKeepOnlyTheLatestBackup apaga do bucket jobsnow-backup todo snapshot menos o mais recente
-#   que deu certo: se o backup do dia falhar, fica o ultimo bom, e sem nenhum bom nada e apagado)
+#   que deu certo: se o backup do dia falhar, fica o ultimo bom, e sem nenhum bom nada e apagado; desde 2026-12-21, por
+#   ultimo, VisBusinessRecalculateSkillRanking refaz o ranking e o childOcurrences de vis_skill pelos contadores do
+#   historico das skills, que cada vaga inserida atualiza)
 #   jobsnow-curriculos-aos-recrutadores  de hora em hora, das 04:00 as 23:00, de segunda a sexta (desde 2026-11-27; antes todo
 #                                        dia as 10:00)  VisBusinessSendResumesToRecruiters: cada execucao envia a 20a parte
 #                                        de recruitersPerDay (100 de 2000) e pula quem ja recebeu no dia (e ainda pula sabado e domingo sozinho)
@@ -54,7 +56,7 @@ $receiver = '{"mensageriaReceiver":"com.jn.mensageria.JnMensageriaReceiver","ope
 
 # cada job: nome, agendamento e processo (a classe executada pelo cron.jar)
 $jobs = @(
-	@{ Name = 'jobsnow-backup-diario'; Schedule = '10 0 * * *'; Process = 'com.jn.business.database.JnBusinessBackupTheDatabase,com.jn.business.database.JnBusinessKeepOnlyTheLatestBackup,com.vis.business.recruiter.resumes.VisBusinessSendDailyResumesOfThePositions' },
+	@{ Name = 'jobsnow-backup-diario'; Schedule = '10 0 * * *'; Process = 'com.jn.business.database.JnBusinessBackupTheDatabase,com.jn.business.database.JnBusinessKeepOnlyTheLatestBackup,com.vis.business.recruiter.resumes.VisBusinessSendDailyResumesOfThePositions,com.vis.business.telegram.VisBusinessRecalculateSkillRanking' },
 	@{ Name = 'jobsnow-curriculos-aos-recrutadores'; Schedule = '0 4-23 * * 1-5'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendResumesToRecruiters' },
 	@{ Name = 'jobsnow-publicacao-das-vagas'; Schedule = '0 * * * *'; Process = 'com.vis.business.position.VisBusinessPublishPositionsInTheGroups' },
 	@{ Name = 'jobsnow-curriculos-semanais-das-vagas'; Schedule = '30 9 * * 1'; Process = 'com.vis.business.recruiter.resumes.VisBusinessSendWeeklyResumesOfThePositions' },

@@ -10,7 +10,7 @@ $es = 'http://localhost:9200'
 $cluster = (Invoke-RestMethod "$es/").cluster_name
 if ($cluster -ne 'jobsnow-es9') { throw "cluster inesperado: $cluster (so roda no ES local)" }
 
-$whole = @('vis_telegram_position', 'vis_statis_skill_line_chart', 'vis_statis_skill_pie_chart', 'vis_skill', 'vis_skill_dictionary',
+$whole = @('vis_telegram_position', 'vis_skill', 'vis_skill_dictionary',
 	'vis_recruiter', 'vis_inactive_recruiter', 'vis_resume', 'vis_resume_linkedin', 'jn_grouper', 'jn_inactive_grouper',
 	'jn_email_suppressed', 'jn_email_temporarily_blocked')
 

@@ -1,7 +1,10 @@
 """Refaz as fases 5, 6 e 8 do plano de migracao para os dados que mudam com o synonyms.json e com a recarga do Telegram,
 sem repetir a fase 4: as sementes e os demais indices da producao ficam como estao.
 
-Apaga no destino os documentos de vis_telegram_position, vis_statis_skill_line_chart, vis_statis_skill_pie_chart e
+(Desde 2026-12-21 as estatisticas sao contadores do jn_grouper, sem tabelas proprias: script 213. Producao tambem escreve
+em vis_telegram_position, pela insercao de vis_job_posting: uma carga nova vai por acrescimo, com o recalculo depois.)
+
+Apaga no destino os documentos de vis_telegram_position e
 vis_skill, e os grupos do jn_grouper de vis_statis_skill*, vis_virtual_recruiter_domain_initials_grouper e
 vis_virtual_skill_initials_grouper; copia de novo pelo 10-copiar-dados.py; grava os grupos de iniciais das skills sem os
 ids das skills excluidas (os mesmos que a semente gravaria); limpa pelo 11-limpar-dados.py e varre pelo 12; regrava o
@@ -22,8 +25,8 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXCLUDED_SKILLS = {"LINUX EMBARCADO", "PICK BY LIGHT"}
 SKILL_INITIALS = "vis_virtual_skill_initials_grouper"
-REPLACED_INDICES = ["vis_telegram_position", "vis_statis_skill_line_chart", "vis_statis_skill_pie_chart", "vis_skill"]
-REPLACED_GROUPS = ["vis_statis_skill_line_chart", "vis_statis_skill", "vis_statis_skill_pie_chart", "vis_statis_skill_all_regions",
+REPLACED_INDICES = ["vis_telegram_position", "vis_skill"]
+REPLACED_GROUPS = ["vis_statis_skill", "vis_statis_skill_pie_chart", "vis_statis_skill_all_regions",
                    "vis_statis_skill_history",
                    "vis_virtual_recruiter_domain_initials_grouper", SKILL_INITIALS]
 USER_DATA = ["js_login_password", "js_login_token", "jn_login_email", "vis_resume", "js_contact_us", "js_contact_us_solved"]

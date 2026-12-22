@@ -9,7 +9,7 @@
 #
 # Ordem: rode ANTES do deploy dos consumidores e do cron (o codigo novo busca os textos card*, sem os quais o envio
 # falha) e faca o deploy logo em seguida: entre os dois, o codigo antigo manda a tabela antiga sem as bordas. O cache das
-# entidades dura 1 h: o reinicio do PM2 no deploy dos consumidores o renova.
+# entidades (Memorystore) dura 1 h e nao cai com o deploy: entre os dois, rode 212-limpar-cache-dos-cartoes.py --limpar.
 # Sem --gravar so lista o que mudaria. Confere cada registro gravado. Idempotente.
 # Uso: & .\com-tunel-de-producao.ps1 -Bloco { python -I .\212-cartoes-dos-curriculos-nos-emails.py [--gravar] }
 #      (sem destino: o tunel de producao, http://127.0.0.1:9210; ES local: passe http://127.0.0.1:9200)
